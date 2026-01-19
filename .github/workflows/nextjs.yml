@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NEUROCORE V.8.2 - BATUTO</title>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url("https://fonts.googleapis.com/css2?family=Orbitron:wght@400;900&family=JetBrains+Mono:wght@400;700&display=swap");
+    
+    :root { 
+      --neon-color: #00C896; 
+      --neon-glow: rgba(0, 200, 150, 0.4); 
+    }
+
+    body { 
+      margin: 0; 
+      background: #000000; 
+      color: var(--neon-color); 
+      font-family: "JetBrains Mono", monospace; 
+      overflow: hidden; 
+      height: 100vh; 
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* Contenedor estilo Celular/Terminal */
+    #full-screen-container {
+      width: 100%; 
+      max-width: 56.25vh; 
+      height: 100%;
+      background: #000; 
+      position: relative; 
+      overflow: hidden;
+      box-shadow: 0 0 100px rgba(0, 200, 150, 0.3);
+    }
+
+    /* Firma BATUTO-ART Estilo Marcador de Oro Líquido */
+    .signature {
+      position: absolute; 
+      top: 22px; 
+      left: 25px; 
+      color: #D4AF37; 
+      font-family: 'Brush Script MT', cursive; 
+      font-size: 16px; 
+      z-index: 1000; 
+      pointer-events: none; 
+      text-shadow: 0 2px 10px #000; 
+      opacity: 0.9;
+      width: 5%; /* Aproximadamente el 5% del ancho */
+      white-space: nowrap;
+    }
+
+    .scanner-line {
+      position: absolute; width: 100%; height: 100%;
+      background: linear-gradient(to bottom, transparent 48%, var(--neon-color) 50%, var(--neon-color) 51%, transparent 54%);
+      background-size: 100% 200%; animation: scan 3.5s linear infinite;
+      pointer-events: none; z-index: 5; mix-blend-mode: screen; opacity: 0.4;
+    }
+    @keyframes scan { 0% { background-position: 0% -100%; } 100% { background-position: 0% 100%; } }
+
+    .tactical-grid {
+      position: absolute; inset: 0;
+      background-image: linear-gradient(rgba(0, 200, 150, 0.05) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(0, 200, 150, 0.05) 1px, transparent 1px);
+      background-size: 40px 40px; z-index: 2; pointer-events: none;
+    }
+
+    .bg-custom { position: absolute; inset: 0; z-index: 0; background-size: cover; background-position: center; }
+    .brightness-overlay { position: absolute; inset: 0; z-index: 1; pointer-events: none; transition: background 0.3s ease; }
+
+    .menu-icon-card {
+        background: rgba(0, 15, 15, 0.7);
+        border: 1px solid var(--neon-glow);
+        backdrop-filter: blur(12px);
+        transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        cursor: pointer;
+    }
+    .menu-icon-card:hover { border-color: var(--neon-color); background: rgba(0, 200, 150, 0.1); transform: scale(1.05); }
+
+    .reve-input { background: rgba(0, 20, 20, 0.6); border: 1px solid var(--neon-glow); border-radius: 12px; padding: 10px; font-size: 11px; color: var(--neon-color); width: 100%; outline: none; }
+    .reve-btn { background: var(--neon-color); color: #000; font-weight: 900; padding: 12px; border-radius: 12px; font-size: 12px; width: 100%; box-shadow: 0 0 15px var(--neon-glow); }
+    
+    input[type=range] { accent-color: var(--neon-color); }
+    
+    .switch { position: relative; display: inline-block; width: 44px; height: 20px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider-sw { position: absolute; cursor: pointer; inset: 0; background-color: #222; transition: .4s; border-radius: 20px; border: 1px solid var(--neon-glow); }
+    .slider-sw:before { position: absolute; content: ""; height: 14px; width: 14px; left: 3px; bottom: 2px; background-color: var(--neon-color); transition: .4s; border-radius: 50%; }
+    input:checked + .slider-sw { background-color: rgba(0, 100, 255, 0.1); }
+    input:checked + .slider-sw:before { transform: translateX(22px); background-color: #00D2FF; }
+
+    .fade-in { animation: fadeIn 0.4s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    
+    ::-webkit-scrollbar { display: none; }
+  </style>
+</head>
+<body>
+
+  <div id="full-screen-container">
+    <div class="signature">BATUTO-ART</div>
+    <div id="root"></div>
+  </div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    const SYSTEM_PROMPTS = {
+      "Llama-4-Maverick-17B-128E-Instruct": "Analista visual experto.",
+      "DeepSeek-R1-0528": "Razonador profundo.",
+      "Meta-Llama-3.3-70B-Instruct": "Asistente experto.",
+      "gpt-oss-120b": "Asistente creativo.",
+      "Qwen3-32B": "Técnico riguroso.",
+      "Llama-3.2-11B-Vision-Instruct": "Multimodal avanzado. Visión quirúrgica.",
+      "DeepSeek-R1-Distill-Llama-70B": "Lógica condensada.",
+      "Llama-3.3-Swallow-70B-Instruct-v0.4": "Narrativa avanzada.",
+      "Meta-Llama-3.1-8B-Instruct": "Rápido y eficiente.",
+      "ALLaM-7B-Instruct-preview": "Experimental."
+    };
+
+    const MODELS = Object.keys(SYSTEM_PROMPTS);
+
+    const App = () => {
+      const [view, setView] = useState("menu");
+      // Aquí ya dejamos tu llave fija para GitHub
+      const [apiKey, setApiKey] = useState("341ce098-ee39-4e83-bf39-e0593b7d21bc");
+      const [chat, setChat] = useState([{r: "asst", c: "NEUROCORE V.8.2 FUSIÓN COMPLETA. Análisis y Temperatura listos, BATUTO.", m: "CORE"}]);
+      const [msg, setMsg] = useState("");
+      const [model, setModel] = useState(MODELS[0]);
+      const [temperature, setTemperature] = useState(0.7);
+      const [loading, setLoading] = useState(false);
+      const [bgImage, setBgImage] = useState(null);
+      const [visionImage, setVisionImage] = useState(null);
+      const [brightness, setBrightness] = useState(0.85);
+      const [colorProtocol, setColorProtocol] = useState("green");
+
+      const [revePrompt, setRevePrompt] = useState("");
+      const [reveKey, setReveKey] = useState("");
+      const [reveOutput, setReveOutput] = useState(null);
+      const [reveRatio, setReveRatio] = useState("9:16");
+
+      useEffect(() => {
+        const color = colorProtocol === "green" ? "#00C896" : "#00D2FF";
+        const glow = colorProtocol === "green" ? "rgba(0, 200, 150, 0.4)" : "rgba(0, 210, 255, 0.4)";
+        document.documentElement.style.setProperty("--neon-color", color);
+        document.documentElement.style.setProperty("--neon-glow", glow);
+      }, [colorProtocol]);
+
+      const endRef = useRef(null);
+      useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [chat]);
+
+      const send = async () => {
+        if(!msg.trim() && !visionImage || loading) return;
+        const userMsg = msg;
+        const img = visionImage;
+        setChat(prev => [...prev, {r: "user", c: userMsg, img: img}]);
+        setMsg(""); setVisionImage(null); setLoading(true);
+
+        try {
+          const r = await fetch("https://api.sambanova.ai/v1/chat/completions", {
+            method: "POST",
+            headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ 
+              model: model, 
+              temperature: temperature, 
+              messages: [{role: "user", content: userMsg}]
+            })
+          });
+          const d = await r.json();
+          setChat(c => [...c, {r: "asst", c: d.choices[0].message.content, m: model}]);
+        } catch(e) { setChat(c => [...c, {r: "asst", c: "ERROR: Revisa la conexión o API Key.", m: "SYS"}]); }
+        setLoading(false);
+      };
+
+      return (
+        <div className="h-full w-full flex flex-col relative overflow-hidden">
+          {bgImage && <div className="bg-custom" style={{ backgroundImage: `url(${bgImage})` }}></div>}
+          <div className="brightness-overlay" style={{ background: `rgba(0, 0, 0, ${1 - brightness})` }}></div>
+          <div className="scanner-line"></div>
+          <div className="tactical-grid"></div>
+
+          <div className="px-6 pt-12 pb-4 flex justify-between items-center z-50">
+            <div className="text-[10px] font-black font-orbitron tracking-[0.3em] uppercase">NEUROCORE V.8.2</div>
+            <div className="text-[10px] font-bold opacity-50 uppercase">{view}</div>
+          </div>
+
+          <div className="flex-1 relative z-10 overflow-hidden">
+            {view === "menu" && (
+              <div className="h-full flex flex-col justify-center items-center p-8 space-y-10 fade-in">
+                <div className="text-center">
+                  <h1 className="text-4xl font-black font-orbitron tracking-widest">BATUTO OS</h1>
+                  <p className="text-[8px] opacity-60 uppercase tracking-[0.4em] mt-2">Neural Analysis & Art Fusion</p>
+                </div>
+                <div className="grid grid-cols-2 gap-5 w-full">
+                  <div onClick={() => setView("chat")} className="menu-icon-card aspect-square rounded-3xl flex flex-col items-center justify-center">
+                    <span className="text-4xl mb-2">📡</span><span className="text-[9px] font-black uppercase tracking-widest">Canal</span>
+                  </div>
+                  <div onClick={() => setView("motors")} className="menu-icon-card aspect-square rounded-3xl flex flex-col items-center justify-center">
+                    <span className="text-4xl mb-2">🧬</span><span className="text-[9px] font-black uppercase tracking-widest">Motores</span>
+                  </div>
+                  <div onClick={() => setView("settings")} className="menu-icon-card aspect-square rounded-3xl flex flex-col items-center justify-center">
+                    <span className="text-4xl mb-2">⚙️</span><span className="text-[9px] font-black uppercase tracking-widest">Ajustes</span>
+                  </div>
+                  <div onClick={() => setView("reve")} className="menu-icon-card aspect-square rounded-3xl flex flex-col items-center justify-center border-yellow-500/20">
+                    <span className="text-4xl mb-2">🎨</span><span className="text-[9px] font-black uppercase text-yellow-500 tracking-widest">Reve</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {view === "chat" && (
+              <div className="h-full flex flex-col fade-in">
+                <div className="flex-1 overflow-y-auto p-5 space-y-4">
+                  {chat.map((m, i) => (
+                    <div key={i} className={`flex ${m.r === "user" ? "justify-end" : "justify-start"}`}>
+                      <div className={`max-w-[85%] p-4 text-[11px] rounded-2xl border ${m.r === "user" ? "bg-white/5 border-white/20" : "bg-black/80 border-current"}`}>
+                        {m.m && <div className="text-[7px] font-black mb-1 opacity-50 uppercase tracking-tighter">[{m.m}]</div>}
+                        {m.img && <img src={m.img} className="rounded-lg mb-2 border border-current" />}
+                        <div className="leading-relaxed">{m.c}</div>
+                      </div>
+                    </div>
+                  ))}
+                  <div ref={endRef} />
+                </div>
+                <div className="p-4 bg-black/60 backdrop-blur-md">
+                   {visionImage && (
+                     <div className="h-20 w-full rounded-xl overflow-hidden mb-2 border border-current relative">
+                       <img src={visionImage} className="w-full h-full object-cover" />
+                       <button onClick={() => setVisionImage(null)} className="absolute top-1 right-1 bg-red-500 rounded-full w-4 h-4 text-[8px] text-white font-bold">X</button>
+                     </div>
+                   )}
+                   <div className="bg-white/5 rounded-2xl p-2 flex gap-2 border border-current">
+                      <label className="w-10 h-10 flex items-center justify-center cursor-pointer hover:bg-white/10 rounded-xl transition-all">
+                        <span className="text-xl">📎</span>
+                        <input type="file" className="hidden" accept="image/*" onChange={(e) => setVisionImage(URL.createObjectURL(e.target.files[0]))} />
+                      </label>
+                      <input value={msg} onChange={e => setMsg(e.target.value)} onKeyDown={e => e.key === "Enter" && send()} className="flex-1 bg-transparent px-2 text-xs outline-none" placeholder="Comando neural..." />
+                      <button onClick={send} className="w-10 h-10 bg-current text-black rounded-xl font-black">➤</button>
+                   </div>
+                </div>
+              </div>
+            )}
+
+            {view === "reve" && (
+               <div className="h-full p-8 flex flex-col space-y-4 fade-in text-yellow-500 overflow-y-auto pb-24">
+                  <h2 className="text-center font-orbitron font-black text-sm uppercase tracking-widest">Reve Art Studio</h2>
+                  <div className="space-y-4 bg-black/40 p-4 rounded-2xl border border-yellow-500/20">
+                    <input type="password" value={reveKey} onChange={e => setReveKey(e.target.value)} className="reve-input border-yellow-500/30 text-yellow-500" placeholder="Reve API Key..." />
+                    <div className="flex gap-2">
+                        <button onClick={() => setReveRatio("9:16")} className={`flex-1 py-2 rounded-lg border text-[9px] font-bold ${reveRatio === "9:16" ? "bg-yellow-500 text-black" : "border-yellow-500/30 opacity-60"}`}>9:16</button>
+                        <button onClick={() => setReveRatio("16:9")} className={`flex-1 py-2 rounded-lg border text-[9px] font-bold ${reveRatio === "16:9" ? "bg-yellow-500 text-black" : "border-yellow-500/30 opacity-60"}`}>16:9</button>
+                    </div>
+                    <textarea value={revePrompt} onChange={e => setRevePrompt(e.target.value)} className="reve-input h-24 border-yellow-500/30 text-yellow-500" placeholder="Describe tu visión..." />
+                    <div className="flex gap-2">
+                       <button onClick={() => setRevePrompt("")} className="flex-1 bg-red-500/10 border border-red-500/40 text-red-500 text-[9px] font-black py-2 rounded-xl">LIMPIAR</button>
+                       <button className="flex-[2] bg-yellow-500 text-black text-[9px] font-black py-2 rounded-xl">GENERAR</button>
+                    </div>
+                  </div>
+                  <div className={`w-full rounded-2xl border border-yellow-500/20 bg-black/60 flex items-center justify-center overflow-hidden transition-all ${reveRatio === "9:16" ? "aspect-[9/16]" : "aspect-[16/9]"}`}>
+                    {reveOutput ? <img src={reveOutput} className="w-full h-full object-cover" /> : <span className="text-[8px] opacity-40 uppercase font-black">Preview {reveRatio}</span>}
+                  </div>
+               </div>
+            )}
+
+            {view === "settings" && (
+              <div className="h-full p-8 flex flex-col space-y-6 fade-in overflow-y-auto pb-24">
+                <h2 className="text-center font-orbitron font-black text-sm uppercase">Consola de Mando</h2>
+                <div className="bg-white/5 p-5 rounded-2xl border border-white/10 space-y-5">
+                  <div>
+                    <label className="text-[9px] font-black opacity-50 uppercase block mb-1">Samba API Key</label>
+                    <input type="password" value={apiKey} onChange={e => setApiKey(e.target.value)} className="reve-input" />
+                  </div>
+                  <div>
+                     <label className="text-[9px] font-black opacity-50 uppercase block mb-1">Temperatura Core: {temperature}</label>
+                     <input type="range" min="0" max="1.5" step="0.05" value={temperature} onChange={e => setTemperature(parseFloat(e.target.value))} className="w-full" />
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <label className="text-[9px] font-black opacity-50 uppercase">Protocolo Color</label>
+                    <label className="switch">
+                      <input type="checkbox" checked={colorProtocol === "blue"} onChange={e => setColorProtocol(e.target.checked ? "blue" : "green")} />
+                      <span className="slider-sw"></span>
+                    </label>
+                  </div>
+                  <div>
+                    <label className="text-[9px] font-black opacity-50 uppercase block mb-1">Brillo: {Math.round(brightness*100)}%</label>
+                    <input type="range" min="0.1" max="1" step="0.05" value={brightness} onChange={e => setBrightness(parseFloat(e.target.value))} className="w-full" />
+                  </div>
+                  <input type="file" accept="image/*" onChange={(e) => setBgImage(URL.createObjectURL(e.target.files[0]))} className="text-[9px] w-full mt-2" />
+                </div>
+                <button onClick={() => setView("menu")} className="reve-btn uppercase">Consolidar</button>
+              </div>
+            )}
+
+            {view === "motors" && (
+              <div className="h-full p-6 space-y-2 overflow-y-auto pb-24">
+                {MODELS.map(m => (
+                  <div key={m} onClick={() => setModel(m)} className={`p-4 rounded-2xl border transition-all ${model === m ? "bg-white/10 border-current" : "bg-black/40 border-white/10 opacity-40"}`}>
+                    <div className="text-[10px] font-black uppercase">{m}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {view !== "menu" && (
+            <div className="absolute bottom-10 left-1/2 -translate-x-1/2 z-[100]">
+              <button onClick={() => setView("menu")} className="w-16 h-16 rounded-full bg-black/80 border border-current flex items-center justify-center text-3xl">🏠</button>
+            </div>
+          )}
+        </div>
+      );
+    };
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<App />);
+  </script>
+</body>
+</html>
+# Sample workflow for building and deploying a Next.js site to GitHub Pages
+#
+# To get started with Next.js see: https://nextjs.org/docs/getting-started
+#
+name: Deploy Next.js site to Pages
+
+on:
+  # Runs on pushes targeting the default branch
+  push:
+    branches: ["main"]
+
+  # Allows you to run this workflow manually from the Actions tab
+  workflow_dispatch:
+
+# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.
+# However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  # Build job
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Detect package manager
+        id: detect-package-manager
+        run: |
+          if [ -f "${{ github.workspace }}/yarn.lock" ]; then
+            echo "manager=yarn" >> $GITHUB_OUTPUT
+            echo "command=install" >> $GITHUB_OUTPUT
+            echo "runner=yarn" >> $GITHUB_OUTPUT
+            exit 0
+          elif [ -f "${{ github.workspace }}/package.json" ]; then
+            echo "manager=npm" >> $GITHUB_OUTPUT
+            echo "command=ci" >> $GITHUB_OUTPUT
+            echo "runner=npx --no-install" >> $GITHUB_OUTPUT
+            exit 0
+          else
+            echo "Unable to determine package manager"
+            exit 1
+          fi
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: ${{ steps.detect-package-manager.outputs.manager }}
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+        with:
+          # Automatically inject basePath in your Next.js configuration file and disable
+          # server side image optimization (https://nextjs.org/docs/api-reference/next/image#unoptimized).
+          #
+          # You may remove this line if you want to manage the configuration yourself.
+          static_site_generator: next
+      - name: Restore cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            .next/cache
+          # Generate a new cache whenever packages or source files change.
+          key: ${{ runner.os }}-nextjs-${{ hashFiles('**/package-lock.json', '**/yarn.lock') }}-${{ hashFiles('**.[jt]s', '**.[jt]sx') }}
+          # If source files changed but packages didn't, rebuild from a prior cache.
+          restore-keys: |
+            ${{ runner.os }}-nextjs-${{ hashFiles('**/package-lock.json', '**/yarn.lock') }}-
+      - name: Install dependencies
+        run: ${{ steps.detect-package-manager.outputs.manager }} ${{ steps.detect-package-manager.outputs.command }}
+      - name: Build with Next.js
+        run: ${{ steps.detect-package-manager.outputs.runner }} next build
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./out
+
+  # Deployment job
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
